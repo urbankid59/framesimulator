@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Camera Frame Simulator</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
+  * { box-sizing: border-box; }
+  #cfs-root {
+    background:#14151a; color:#e8e6e1; font-family:'IBM Plex Sans',-apple-system,sans-serif;
+    padding: 24px 16px 48px; border-radius: 12px;
+  }
+  #cfs-root .mono { font-family:'IBM Plex Mono',monospace; }
+  #cfs-root select, #cfs-root input[type=number], #cfs-root input[type=text] {
+    background:#1d1f26; color:#e8e6e1; border:1px solid #33353e; border-radius:6px;
+    padding:9px 9px; font-family:'IBM Plex Mono',monospace; font-size:16px; width:100%; min-height:40px;
+  }
+  #cfs-root input[type=range] { width:100%; accent-color:#ff6a3d; min-height:32px; }
+  #cfs-root input[type=checkbox] { width:19px; height:19px; accent-color:#ff6a3d; flex-shrink:0; }
+  #cfs-root select:focus, #cfs-root input:focus { outline:2px solid #ff6a3d; outline-offset:1px; }
+  #cfs-root button.pill {
+    border-radius:999px; border:1px solid #33353e; background:#1d1f26; color:#c9c7c2;
+    padding:9px 15px; font-size:13px; cursor:pointer; font-family:'IBM Plex Mono',monospace; min-height:38px;
+  }
+  #cfs-root button.pill:hover { border-color:#ff6a3d; }
+  #cfs-root button.pill.active { border-color:#ff6a3d; background:#2a2c34; }
+  #cfs-root button.iconBtn {
+    border-radius:6px; border:1px solid #33353e; background:#1d1f26; color:#c9c7c2;
+    padding:8px 12px; font-size:14px; cursor:pointer; font-family:'IBM Plex Mono',monospace; min-height:38px; min-width:38px;
+  }
+  #cfs-root button.iconBtn:hover { border-color:#ff6a3d; }
+  #cfs-root button.primaryBtn {
+    border-radius:8px; border:1px solid #ff6a3d; background:#ff6a3d; color:#14151a;
+    padding:11px 18px; font-size:14px; font-weight:600; cursor:pointer; font-family:'IBM Plex Mono',monospace; min-height:44px;
+  }
+  #cfs-root button.primaryBtn:hover { background:#ff8258; }
+  #cfs-root button.primaryBtn:disabled { opacity:0.5; cursor:default; }
+  #cfs-root .card { background:#1a1c22; border:1px solid #2a2c34; border-radius:10px; padding:18px; }
+  #cfs-root label.field { display:flex; flex-direction:column; gap:6px; font-size:12px; color:#9a978f; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:14px; }
+  #cfs-root .wrap { max-width:1180px; margin:0 auto; }
+  #cfs-root .grid { display:grid; grid-template-columns: 340px 1fr; gap:22px; }
+  #cfs-root .modeRow { display:flex; align-items:center; gap:8px; font-size:13px; color:#c9c7c2; margin-bottom:8px; }
+  #cfs-root .modeRow label { display:flex; align-items:center; gap:8px; cursor:pointer; flex:1; min-height:32px; }
+  #cfs-root .swatch { width:10px; height:10px; border-radius:2px; display:inline-block; flex-shrink:0; }
+  #cfs-root .dataCard { border-left:3px solid; padding-left:12px; }
+  #cfs-root svg { display:block; background:#0d0e11; width:100%; cursor:crosshair; touch-action:none; }
+  #cfs-root .customModeRow { display:grid; grid-template-columns: 1fr 60px 60px 34px; gap:6px; align-items:center; margin-bottom:6px; }
+  #cfs-root .personRow { display:flex; align-items:center; gap:6px; padding:9px 8px; border-radius:7px; border:1px solid #2a2c34; margin-bottom:6px; cursor:pointer; flex-wrap:wrap; }
+  #cfs-root .personRow.active { border-color:#ff6a3d; background:#22242c; }
+  #cfs-root .personRow input[type=text] { width:auto; flex:1; min-width:74px; font-size:13px; padding:6px 7px; min-height:34px; }
+  #cfs-root .personBadge { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:600; flex-shrink:0; background:#33353e; color:#e8e6e1; }
+  #cfs-root .personRow.active .personBadge { background:#ff6a3d; color:#14151a; }
+  #cfs-root hr.sep { border:none; border-top:1px solid #2a2c34; margin:16px 0; }
+  @media (max-width: 860px) {
+    #cfs-root { padding: 16px 12px 32px; }
+    #cfs-root .grid { grid-template-columns: 1fr; gap:16px; }
+    #cfs-root #cfs-visual { order: -1; }
+    #cfs-root .card { padding: 14px; }
+    #cfs-root svg { min-height: 300px; }
+  }
+</style>
+</head>
+<body>
+<div id="cfs-root">
+  <div class="wrap">
+    <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:4px;">
+      <span class="mono" style="color:#ff6a3d;font-size:13px;letter-spacing:0.15em;">● REC</span>
+      <h1 style="font-size:24px;font-weight:700;margin:0;">Frame Simulator</h1>
+    </div>
+    <p style="color:#9a978f;margin:4px 0 24px;font-size:14px;max-width:720px;">
+      Compare sensor size, resolution mode, focal length and camera-to-subject distance. Click anywhere on the diagram to place the selected person's head there; click a person to select them.
+    </p>
+    <div class="grid">
+      <div class="card" id="cfs-controls"></div>
+      <div id="cfs-visual" style="display:flex;flex-direction:column;gap:16px;">
+        <div class="card" style="padding:0;overflow:hidden;">
+          <svg id="cfs-svg" viewBox="0 0 10 10"></svg>
+        </div>
+        <button id="cfs-download-btn" class="primaryBtn" style="align-self:flex-start;">⬇ Download Image</button>
+        <div id="cfs-export-preview" style="display:none;"></div>
+        <div class="card"><div id="cfs-data" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;"></div></div>
+        <p class="mono" style="font-size:11px;color:#5f5d57;line-height:1.6;">
+          Data cards below reflect the selected (highlighted) person. Crop dimensions are computed pixel-for-pixel against each camera's native sensor readout — lower-resolution / high-frame-rate "windowed" modes really do crop the sensor. Assumes a flat, distortion-free rectilinear lens model.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  /* ---------------------------------------------------------------
+     Every mode is defined by pixel dimensions relative to the
+     camera's native full-sensor pixel readout; crop mm is derived
+     as (px/nativePx)*nativeMM. Verified against RED's published
+     image-plane specs (Komodo 4K 17:9 = 18.02x9.50mm, matches
+     (4096/6144)*27.03) and Blackmagic's documented crop factors.
+     A mode can override with explicit mm for cases confirmed to be
+     a genuine full-sensor scan+downsample rather than a photosite
+     crop. IMPORTANT: nativePx must always equal the pixel count of
+     an actual full-sensor / no-crop mode for this math to hold —
+     a mismatched nativePx silently produces wrong crops (this bit
+     us on an earlier Venice entry; fixed here by setting nativePx
+     to Venice's true full-sensor 6K readout).
+  ------------------------------------------------------------------*/
+  var SENSOR_PRESETS = [
+    { name: "Full Frame (36 × 24mm)", w: 36, h: 24 },
+    { name: "Super 35 Cine (24.89 × 13.5mm)", w: 24.89, h: 13.5 },
+    { name: "APS-C — Canon (22.3 × 14.9mm)", w: 22.3, h: 14.9 },
+    { name: "APS-C — Sony/Nikon (23.5 × 15.6mm)", w: 23.5, h: 15.6 },
+    { name: "Micro Four Thirds (17.3 × 13.0mm)", w: 17.3, h: 13.0 },
+    { name: "1-inch (13.2 × 8.8mm)", w: 13.2, h: 8.8 },
+    { name: "Super 16 (12.52 × 7.41mm)", w: 12.52, h: 7.41 },
+    { name: "Medium Format (44 × 33mm)", w: 44, h: 33 }
+  ];
+
+  var CAMERAS = {
+    komodo: {
+      name: "RED Komodo 6K (OG)",
+      note: "Native sensor 27.03 × 14.26mm at 6144×3240px. Every resolution below IS a real crop of the photosite grid, confirmed against RED's published image-plane specs — going down in resolution genuinely narrows your field of view.",
+      nativeMM: { w: 27.03, h: 14.26 }, nativePx: { w: 6144, h: 3240 },
+      modes: [
+        { id: "6k179", label: "6K 17:9 — 6144×3240", px: { w: 6144, h: 3240 } },
+        { id: "6k24", label: "6K 2.4:1 — 6144×2592", px: { w: 6144, h: 2592 } },
+        { id: "5k179", label: "5K 17:9 — 5120×2700 (48fps crop)", px: { w: 5120, h: 2700 } },
+        { id: "4k179", label: "4K 17:9 — 4096×2160 (60fps crop)", px: { w: 4096, h: 2160 } },
+        { id: "2k179", label: "2K 17:9 — 2048×1080 (120fps crop)", px: { w: 2048, h: 1080 } }
+      ]
+    },
+    komodox: {
+      name: "RED Komodo-X 6K",
+      note: "Same physical sensor size as the original Komodo — 27.03 × 14.26mm at 6144×3240px — confirmed identical across multiple sources; the redesign improves dynamic range and readout speed (up to 80fps@6K/120fps@4K/240fps@2K) but not the crop geometry. RED's own retailer documentation confirms 5K/4K recording genuinely crops the sensor, same as the original.",
+      nativeMM: { w: 27.03, h: 14.26 }, nativePx: { w: 6144, h: 3240 },
+      modes: [
+        { id: "6k179", label: "6K 17:9 — 6144×3240", px: { w: 6144, h: 3240 } },
+        { id: "6k24", label: "6K 2.4:1 — 6144×2592", px: { w: 6144, h: 2592 } },
+        { id: "5k179", label: "5K 17:9 — 5120×2700", px: { w: 5120, h: 2700 } },
+        { id: "4k179", label: "4K 17:9 — 4096×2160", px: { w: 4096, h: 2160 } },
+        { id: "2k179", label: "2K 17:9 — 2048×1080", px: { w: 2048, h: 1080 } }
+      ]
+    },
+    vraptor: {
+      name: "RED V-Raptor 8K VV",
+      note: "Native VV (VistaVision) sensor 40.96 × 21.60mm at 8192×4320px — only the full 8K 17:9 mode uses this full width. RED's own documentation confirms FF mode is NOT available below 8K: every lower resolution (6K/5K/4K/2K) is confined to the separate 6K S35 crop region (26.21 × 13.82mm, a real, sourced 1.56x crop factor vs VV), with further crops within that for lower pixel counts.",
+      nativeMM: { w: 40.96, h: 21.60 }, nativePx: { w: 8192, h: 4320 },
+      modes: [
+        { id: "8kvv", label: "8K VV 17:9 — 8192×4320", px: { w: 8192, h: 4320 } },
+        { id: "6ks35", label: "6K S35 17:9 — 6144×3240", px: { w: 6144, h: 3240 }, mm: { w: 26.21, h: 13.82 } },
+        { id: "5ks35", label: "5K S35 17:9 — 5120×2700", px: { w: 5120, h: 2700 }, mm: { w: 21.84, h: 11.52 } },
+        { id: "4ks35", label: "4K S35 17:9 — 4096×2160", px: { w: 4096, h: 2160 }, mm: { w: 17.47, h: 9.21 } },
+        { id: "2ks35", label: "2K S35 17:9 — 2048×1080", px: { w: 2048, h: 1080 }, mm: { w: 8.74, h: 4.61 } }
+      ]
+    },
+    vraptorxl: {
+      name: "RED V-Raptor XL 8K VV",
+      note: "Uses the identical 8K VV sensor as the standard V-Raptor (40.96 × 21.60mm, 8192×4320px) — confirmed across RED, Panavision, and AbelCine documentation. The XL is purely a body/chassis difference (integrated ND, larger I/O, PL mount option) with no change to sensor size or crop behavior, so its crop data is identical to the standard V-Raptor.",
+      nativeMM: { w: 40.96, h: 21.60 }, nativePx: { w: 8192, h: 4320 },
+      modes: [
+        { id: "8kvv", label: "8K VV 17:9 — 8192×4320", px: { w: 8192, h: 4320 } },
+        { id: "6ks35", label: "6K S35 17:9 — 6144×3240", px: { w: 6144, h: 3240 }, mm: { w: 26.21, h: 13.82 } },
+        { id: "5ks35", label: "5K S35 17:9 — 5120×2700", px: { w: 5120, h: 2700 }, mm: { w: 21.84, h: 11.52 } },
+        { id: "4ks35", label: "4K S35 17:9 — 4096×2160", px: { w: 4096, h: 2160 }, mm: { w: 17.47, h: 9.21 } },
+        { id: "2ks35", label: "2K S35 17:9 — 2048×1080", px: { w: 2048, h: 1080 }, mm: { w: 8.74, h: 4.61 } }
+      ]
+    },
+    bmpcc4k: {
+      name: "Blackmagic Pocket Cinema Camera 4K (MFT)",
+      note: "Native sensor 18.96 × 10mm (Four Thirds) at 4096×2160px. All 6 modes below are Blackmagic's full official resolution list (some earlier versions of this tool only showed 3). Windowed HD is the tightest crop (~4x), used to hit 120fps.",
+      nativeMM: { w: 18.96, h: 10.0 }, nativePx: { w: 4096, h: 2160 },
+      modes: [
+        { id: "dci4k", label: "4K DCI 17:9 — 4096×2160", px: { w: 4096, h: 2160 } },
+        { id: "4k24", label: "4K 2.4:1 — 4096×1720 (75fps)", px: { w: 4096, h: 1720 } },
+        { id: "uhd", label: "UHD 16:9 — 3840×2160", px: { w: 3840, h: 2160 } },
+        { id: "28kana", label: "2.8K 4:3 Anamorphic — 2880×2160 (80fps)", px: { w: 2880, h: 2160 } },
+        { id: "26k169", label: "2.6K 16:9 — 2688×1512 (120fps)", px: { w: 2688, h: 1512 } },
+        { id: "hdwin", label: "HD 1080p — Windowed (120fps)", px: { w: 1920, h: 1080 } }
+      ]
+    },
+    bmpcc6kpro: {
+      name: "Blackmagic Pocket 6K Pro (S35, EF)",
+      note: "Native sensor 23.1 × 12.99mm at 6144×3456px. Lower resolutions and high-fps windowed modes are real sensor crops — 1080p is a very tight crop here too.",
+      nativeMM: { w: 23.1, h: 12.99 }, nativePx: { w: 6144, h: 3456 },
+      modes: [
+        { id: "6k169", label: "6K 16:9 — 6144×3456", px: { w: 6144, h: 3456 } },
+        { id: "6k24", label: "6K 2.4:1 — 6144×2560", px: { w: 6144, h: 2560 } },
+        { id: "57k", label: "5.7K 17:9 — 5744×3024", px: { w: 5744, h: 3024 } },
+        { id: "dci4k", label: "4K DCI — 4096×2160", px: { w: 4096, h: 2160 } },
+        { id: "uhd", label: "UHD — 3840×2160", px: { w: 3840, h: 2160 } },
+        { id: "28k", label: "2.8K 17:9 — 2880×1512 (120fps)", px: { w: 2880, h: 1512 } },
+        { id: "hd", label: "HD 1080p — 1920×1080 (windowed)", px: { w: 1920, h: 1080 } }
+      ]
+    },
+    alexamini: {
+      name: "ARRI Alexa Mini (S35)",
+      note: "Native sensor 28.25 × 18.17mm at 3424×2202 photosites (Open Gate) — corrected from an earlier version of this tool that mistakenly used a cropped mode's size as the native reference. All modes below are verified pixel-for-pixel against ARRI's official published Sensor Active Image Area table.",
+      nativeMM: { w: 28.25, h: 18.17 }, nativePx: { w: 3424, h: 2202 },
+      modes: [
+        { id: "og34", label: "Open Gate 3.4K — 3424×2202", px: { w: 3424, h: 2202 } },
+        { id: "og28", label: "Open Gate 4:3 2.8K — 2880×2160", px: { w: 2880, h: 2160 } },
+        { id: "hd", label: "16:9 (HD/2.8K) — 2880×1620", px: { w: 2880, h: 1620 } },
+        { id: "uhd32", label: "3.2K / 4K UHD — 3200×1800", px: { w: 3200, h: 1800 } }
+      ]
+    },
+    venice: {
+      name: "Sony Venice (Full Frame)",
+      note: "Native FF sensor 35.9 × 24.0mm at 6048×4032px. All modes below use Sony's officially published per-format sensor image area — not derived — since Venice's readout paths for different formats don't share a perfectly uniform pixel grid across all modes.",
+      nativeMM: { w: 36.0, h: 24.0 }, nativePx: { w: 6048, h: 4032 },
+      modes: [
+        { id: "ff6k32", label: "6K 3:2 FF — 6048×4032", px: { w: 6048, h: 4032 }, mm: { w: 35.9, h: 24.0 } },
+        { id: "ff6k179", label: "6K 17:9 FF — 6054×3192", px: { w: 6054, h: 3192 }, mm: { w: 36.0, h: 19.0 } },
+        { id: "s354k43", label: "4K 4:3 S35 — 4096×3024", px: { w: 4096, h: 3024 }, mm: { w: 24.3, h: 18.0 } },
+        { id: "s354k179", label: "4K 17:9 S35 — 4096×2160", px: { w: 4096, h: 2160 }, mm: { w: 24.3, h: 12.8 } },
+        { id: "s3538k", label: "3.8K 16:9 S35 — 3840×2160", px: { w: 3840, h: 2160 }, mm: { w: 22.8, h: 12.8 } }
+      ]
+    },
+    c300iii: {
+      name: "Canon C300 Mark III (S35 DGO)",
+      note: "Native Super35 sensor 26.2 × 13.8mm at 4096×2160px. Values are Canon's own published sensor image area per resolution. Notably, DCI 4K and 2K share the exact same crop (full S35 width) — only pixel count differs, same principle as the Komodo. Super16 modes are a documented, exact 2x digital crop of the corresponding S35 mode.",
+      nativeMM: { w: 26.2, h: 13.8 }, nativePx: { w: 4096, h: 2160 },
+      modes: [
+        { id: "dci4k", label: "DCI 4K (S35) — 4096×2160", px: { w: 4096, h: 2160 }, mm: { w: 26.2, h: 13.8 } },
+        { id: "s2k", label: "2K (S35, same FOV as DCI) — 2048×1080", px: { w: 2048, h: 1080 }, mm: { w: 26.2, h: 13.8 } },
+        { id: "uhd", label: "UHD (S35) — 3840×2160", px: { w: 3840, h: 2160 }, mm: { w: 24.6, h: 13.8 } },
+        { id: "s16_2k", label: "Super16 2K Crop — 2048×1080", px: { w: 2048, h: 1080 }, mm: { w: 13.1, h: 6.9 } },
+        { id: "s16_hd", label: "Super16 HD Crop — 1920×1080", px: { w: 1920, h: 1080 }, mm: { w: 12.3, h: 6.9 } }
+      ]
+    },
+    crn500: {
+      name: "Canon CR-N500 (PTZ, 15x zoom)",
+      note: "Fixed-lens PTZ camera, 1\" sensor cropped to an effective 12.29 × 6.91mm for 16:9 video (verified by back-solving Canon's own published angle-of-view figures — 73.0°/45.2° at the wide end matches this exactly). Physical zoom lens: 8.3–124.5mm (15x optical), plus 20x additional digital zoom on top. Unlike the other cameras here, this camera's own zoom lens sets the focal length — use the zoom shortcuts below rather than typing an arbitrary focal length.",
+      nativeMM: { w: 12.29, h: 6.91 }, nativePx: { w: 3840, h: 2160 },
+      zoom: { minFocal: 8.3, maxOptical: 124.5, maxDigital: 2490 },
+      modes: [
+        { id: "uhd", label: "4K UHD — 3840×2160", px: { w: 3840, h: 2160 } },
+        { id: "hd", label: "HD 1080p — 1920×1080 (oversampled, same FOV)", px: { w: 3840, h: 2160 } }
+      ]
+    },
+    fx6: {
+      name: "Sony FX6 (Full Frame)",
+      note: "Full-frame sensor, 4096×2160px native (this is a native-4K sensor — no oversampling — so DCI 4K is the full readout). 34.39×18.14mm is sourced from a third-party VFX camera database rather than a Sony-published mm spec sheet (Sony's own materials describe it only as \"full-frame\" without exact figures) — treat as a good approximation, not a manufacturer figure. What IS Sony-confirmed: the FX6 cannot do a Super35 crop in 4K at all — S35 is HD-only, at a documented ~1.5x crop.",
+      nativeMM: { w: 34.39, h: 18.14 }, nativePx: { w: 4096, h: 2160 },
+      modes: [
+        { id: "dci4k", label: "4K DCI 17:9 — 4096×2160", px: { w: 4096, h: 2160 } },
+        { id: "uhd", label: "4K UHD 16:9 — 3840×2160", px: { w: 3840, h: 2160 } },
+        { id: "s35hd", label: "HD 1080p — S35 Crop (1.5x, HD only)", px: { w: 1920, h: 1080 }, mm: { w: 22.93, h: 12.90 } }
+      ]
+    },
+    nikonzr: {
+      name: "Nikon ZR (Full Frame)",
+      note: "Native FX full-frame sensor ~35.9 × 23.9mm (3:2) at ~6048×4032px, same generation sensor as the Z6III. Nikon states 6K and 4K at ≤60p both use the FULL WIDTH of the sensor (only trimmed top/bottom for 16:9) — same FOV at both resolutions. 4K120 explicitly crops to DX/APS-C (~1.5x). The 1080p240 crop isn't precisely published — approximated here as equal to the DX crop; treat it as a rough estimate.",
+      nativeMM: { w: 35.9, h: 23.9 }, nativePx: { w: 6048, h: 4032 },
+      modes: [
+        { id: "6k60", label: "6K 16:9 — 6048×3402 (≤60p)", px: { w: 6048, h: 3402 }, mm: { w: 35.9, h: 20.2 } },
+        { id: "4k60", label: "4K 16:9 — 3840×2160 (≤60p, full width)", px: { w: 3840, h: 2160 }, mm: { w: 35.9, h: 20.2 } },
+        { id: "4k120", label: "4K 16:9 — 3840×2160 (120p, DX crop)", px: { w: 3840, h: 2160 }, mm: { w: 23.9, h: 13.4 } },
+        { id: "hd240", label: "1080p — 1920×1080 (240p, ~DX crop, approx)", px: { w: 1920, h: 1080 }, mm: { w: 23.9, h: 13.4 } }
+      ]
+    }
+  };
+
+  var MODE_COLORS = ["#ff6a3d", "#3ddc97", "#4fb0ff", "#f7d046", "#c792ea", "#ff5da2", "#8bd450"];
+
+  var BODY_POINTS = [
+    { f: 0.0, label: "the floor" }, { f: 0.04, label: "the ankles" }, { f: 0.15, label: "mid-calf" },
+    { f: 0.25, label: "the knees" }, { f: 0.375, label: "mid-thigh" }, { f: 0.5, label: "the hips" },
+    { f: 0.6, label: "the waist" }, { f: 0.72, label: "the chest" }, { f: 0.82, label: "the shoulders" },
+    { f: 0.9, label: "the chin" }, { f: 0.97, label: "the forehead" }, { f: 1.0, label: "the top of the head" }
+  ];
+
+  var FT_PER_M = 3.28084, IN_PER_M = 39.3701;
+  function mToDisplayUnit(m) { return state.distUnit === "ft" ? m * FT_PER_M : m; }
+  function displayUnitToM(v) { return state.distUnit === "ft" ? v / FT_PER_M : v; }
+  var DEFAULT_HEIGHT_CM = 177.8; // 5' 10"
+
+  function modeMM(camera, mode) {
+    if (mode.mm) return mode.mm;
+    return {
+      w: (mode.px.w / camera.nativePx.w) * camera.nativeMM.w,
+      h: (mode.px.h / camera.nativePx.h) * camera.nativeMM.h
+    };
+  }
+
+  function nearestBodyPoint(frac) {
+    var c = Math.max(0, Math.min(1, frac)), best = BODY_POINTS[0], bestDiff = Infinity;
+    for (var i = 0; i < BODY_POINTS.length; i++) {
+      var d = Math.abs(BODY_POINTS[i].f - c);
+      if (d < bestDiff) { bestDiff = d; best = BODY_POINTS[i]; }
+    }
+    return best;
+  }
+
+  function shotName(topFrac, botFrac) {
+    var headIn = topFrac >= 1, feetIn = botFrac <= 0;
+    if (headIn && feetIn) return "Wide / Full Shot";
+    if (!headIn) return "Extreme Close-Up";
+    var b = Math.max(0, Math.min(1, botFrac));
+    if (b <= 0.06) return "Full Shot";
+    if (b <= 0.28) return "Medium Wide (Knee / American) Shot";
+    if (b <= 0.58) return "Medium Shot";
+    if (b <= 0.78) return "Medium Close-Up";
+    if (b <= 0.94) return "Close-Up";
+    return "Extreme Close-Up";
+  }
+
+  function fmtLen(m, unit) {
+    if (unit === "ft") {
+      var totalIn = m * IN_PER_M, ft = Math.floor(totalIn / 12), inch = Math.round(totalIn - ft * 12);
+      if (inch === 12) return (ft + 1) + "' 0\"";
+      return ft + "' " + inch + "\"";
+    }
+    if (m < 1) return Math.round(m * 100) + " cm";
+    return m.toFixed(2) + " m";
+  }
+  function degStr(rad) { return (rad * 180 / Math.PI).toFixed(1) + "°"; }
+  function el(tag, attrs, parent) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === "text") e.textContent = attrs[k]; else if (k === "html") e.innerHTML = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function svgEl(tag, attrs, parent) {
+    var e = document.createElementNS(SVGNS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function uid() { return "c" + Math.random().toString(36).slice(2, 9); }
+  function round2(n) { return Math.round(n * 100) / 100; }
+
+  function makePerson(index, centerX) {
+    var h = DEFAULT_HEIGHT_CM / 100;
+    return {
+      id: uid(),
+      label: "Person " + (index + 1),
+      heightCm: DEFAULT_HEIGHT_CM,
+      centerX: centerX || 0,
+      headTopY: -0.07 * h // default: eye level (0.93 fraction) at optical axis
+    };
+  }
+
+  // recenters the whole group of people symmetrically around the optical axis (x=0)
+  function relayoutPeopleCentered() {
+    var n = state.people.length;
+    var SPACING_M = 0.8;
+    state.people.forEach(function (p, i) {
+      p.centerX = (i - (n - 1) / 2) * SPACING_M;
+    });
+  }
+
+  var state = {
+    cameraId: "komodo",
+    customSensorMM: { w: 24.89, h: 13.5 },
+    customModes: [
+      { id: uid(), label: "Full sensor", pxW: 4096, pxH: 2160 },
+      { id: uid(), label: "2x windowed crop", pxW: 2048, pxH: 1080 }
+    ],
+    customNativePx: { w: 4096, h: 2160 },
+    focal: 50,
+    distanceFt: 20,
+    distUnit: "ft",
+    selectedModes: new Set(["6k179"]), // default: single widest/highest-res mode only
+    people: [makePerson(0)],
+    activePersonId: null,
+    dragging: null
+  };
+  state.activePersonId = state.people[0].id;
+
+  function personHeightM(p) { return p.heightCm / 100; }
+
+  function getCamera() {
+    if (state.cameraId === "custom") {
+      return {
+        name: "Custom Camera",
+        note: "Sensor " + state.customSensorMM.w + "×" + state.customSensorMM.h + "mm at " + state.customNativePx.w + "×" + state.customNativePx.h + "px native. Crop for each mode below is computed from its pixel dimensions relative to this native readout.",
+        nativeMM: state.customSensorMM,
+        nativePx: state.customNativePx,
+        modes: state.customModes.map(function (m) { return { id: m.id, label: m.label + " — " + m.pxW + "×" + m.pxH, px: { w: m.pxW, h: m.pxH } }; })
+      };
+    }
+    return CAMERAS[state.cameraId];
+  }
+
+  function defaultModeId(camera) {
+    var best = camera.modes[0];
+    var bestMM = modeMM(camera, best);
+    camera.modes.forEach(function (m) {
+      var mm = modeMM(camera, m);
+      if (mm.w > bestMM.w + 0.001 || (Math.abs(mm.w - bestMM.w) <= 0.001 && m.px.w > best.px.w)) {
+        best = m; bestMM = mm;
+      }
+    });
+    return best.id;
+  }
+
+  function ensureValidSelection(camera) {
+    var ids = {}; camera.modes.forEach(function (m) { ids[m.id] = true; });
+    var stillValid = Array.from(state.selectedModes).filter(function (id) { return ids[id]; });
+    if (stillValid.length === 0) stillValid = [defaultModeId(camera)];
+    state.selectedModes = new Set(stillValid);
+  }
+
+  function activePerson() {
+    return state.people.find(function (p) { return p.id === state.activePersonId; }) || state.people[0];
+  }
+
+  var refs = {};
+
+  function computeAll() {
+    var camera = getCamera();
+    ensureValidSelection(camera);
+    var distanceM = state.distUnit === "ft" ? state.distanceFt * 0.3048 : state.distanceFt;
+
+    var modesData = camera.modes.map(function (m, i) {
+      var mm = modeMM(camera, m);
+      var hfov = 2 * Math.atan(mm.w / (2 * state.focal));
+      var vfov = 2 * Math.atan(mm.h / (2 * state.focal));
+      var frameW = 2 * distanceM * Math.tan(hfov / 2);
+      var frameH = 2 * distanceM * Math.tan(vfov / 2);
+      return { id: m.id, label: m.label, mmW: mm.w, mmH: mm.h, color: MODE_COLORS[i % MODE_COLORS.length], hfov: hfov, vfov: vfov, frameW: frameW, frameH: frameH };
+    });
+
+    var active = modesData.filter(function (m) { return state.selectedModes.has(m.id); });
+    var activeSorted = active.slice().sort(function (a, b) { return b.frameH - a.frameH; });
+    return { camera: camera, active: active, activeSorted: activeSorted };
+  }
+
+  /* ---------- BUILD (runs once) ---------- */
+  function buildUI() {
+    var root = document.getElementById("cfs-controls");
+    root.innerHTML = "";
+
+    var fCam = el("label", { class: "field", text: "Camera" }, root);
+    var selCam = el("select", {}, fCam);
+    Object.keys(CAMERAS).forEach(function (id) { el("option", { value: id, text: CAMERAS[id].name }, selCam); });
+    el("option", { value: "custom", text: "Custom Camera" }, selCam);
+    selCam.value = state.cameraId;
+    selCam.onchange = function () { state.cameraId = selCam.value; rebuildDynamicPanels(); update(); };
+    refs.camNote = el("div", { class: "mono", style: "font-size:11.5px;color:#7a7870;line-height:1.5;margin-top:2px;" }, fCam);
+
+    refs.customSensorPanel = el("div", {}, root);
+    refs.modesPanel = el("div", {}, root);
+
+    var fFocal = el("label", { class: "field" }, root);
+    var focalLabelWrap = el("div", {}, fFocal);
+    focalLabelWrap.innerHTML = 'Focal length: <span class="mono" id="cfs-focal-readout" style="color:#ff6a3d;"></span> <span class="mono" id="cfs-zoom-badge" style="display:none;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;"></span>';
+    refs.focalReadout = focalLabelWrap.querySelector("#cfs-focal-readout");
+    refs.zoomBadge = focalLabelWrap.querySelector("#cfs-zoom-badge");
+    var rFocal = el("input", { type: "range", min: "8", max: "300", step: "1" }, fFocal);
+    refs.focalRange = rFocal;
+    rFocal.value = Math.min(state.focal, 300);
+    rFocal.oninput = function () { state.focal = parseFloat(rFocal.value); refs.focalNum.value = state.focal; update(); };
+    var nFocal = el("input", { type: "number", value: state.focal, style: "width:110px;margin-top:4px;" }, fFocal);
+    refs.focalNum = nFocal;
+    nFocal.oninput = function () {
+      var v = parseFloat(nFocal.value);
+      if (!isNaN(v) && v > 0) { state.focal = v; rFocal.value = Math.min(v, 300); update(); }
+    };
+    el("div", { class: "mono", style: "font-size:10.5px;color:#5f5d57;margin-top:3px;", text: "Slider caps at 300mm — type a longer lens (up to 1200mm) directly." }, fFocal);
+    refs.zoomShortcuts = el("div", { style: "display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;" }, fFocal);
+
+    var fDist = el("label", { class: "field", text: "Distance to subject" }, root);
+    var distRow = el("div", { style: "display:flex;gap:8px;" }, fDist);
+    var iDist = el("input", { type: "number", step: "0.5", value: state.distanceFt, style: "flex:1;" }, distRow);
+    iDist.oninput = function () { var v = parseFloat(iDist.value); if (!isNaN(v)) { state.distanceFt = v; update(); } };
+    refs.distInput = iDist;
+    var unitWrap = el("div", { style: "display:flex;gap:4px;" }, distRow);
+    var ftBtn = el("button", { class: "pill", text: "ft" }, unitWrap);
+    var mBtn = el("button", { class: "pill", text: "m" }, unitWrap);
+    refs.ftBtn = ftBtn; refs.mBtn = mBtn;
+    ftBtn.onclick = function () { if (state.distUnit !== "ft") { state.distanceFt = state.distanceFt * FT_PER_M; state.distUnit = "ft"; iDist.value = round2(state.distanceFt); syncUnitButtons(); renderPeopleList(); update(); } };
+    mBtn.onclick = function () { if (state.distUnit !== "m") { state.distanceFt = state.distanceFt / FT_PER_M; state.distUnit = "m"; iDist.value = round2(state.distanceFt); syncUnitButtons(); renderPeopleList(); update(); } };
+
+    refs.modesPanel2 = el("div", {}, root); // placeholder ordering fix (people below modes)
+    root.removeChild(refs.modesPanel2);
+
+    var fPeople = el("label", { class: "field" }, root);
+    fPeople.innerHTML = 'People in frame <span style="text-transform:none;color:#5f5d57;">(click diagram to position the selected one)</span>';
+    refs.peopleList = el("div", {}, fPeople);
+    refs.addPersonBtn = el("button", { class: "iconBtn", text: "+ Add person" }, fPeople);
+    refs.addPersonBtn.onclick = function () {
+      if (state.people.length >= 6) return;
+      var p = makePerson(state.people.length, 0);
+      state.people.push(p);
+      relayoutPeopleCentered();
+      state.activePersonId = p.id;
+      renderPeopleList();
+      update();
+    };
+
+    syncUnitButtons();
+    rebuildDynamicPanels();
+    renderPeopleList();
+  }
+
+  function syncUnitButtons() {
+    refs.ftBtn.className = "pill" + (state.distUnit === "ft" ? " active" : "");
+    refs.mBtn.className = "pill" + (state.distUnit === "m" ? " active" : "");
+  }
+
+  function renderPeopleList() {
+    var wrap = refs.peopleList;
+    wrap.innerHTML = "";
+    refs.personXY = {};
+    state.people.forEach(function (p, i) {
+      var row = el("div", { class: "personRow" + (p.id === state.activePersonId ? " active" : "") }, wrap);
+      row.onclick = function (e) {
+        if (e.target.tagName === "SELECT" || e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+        state.activePersonId = p.id;
+        renderPeopleList();
+        update();
+      };
+      el("div", { class: "personBadge", text: String(i + 1) }, row);
+      var labelInput = el("input", { type: "text", value: p.label }, row);
+      labelInput.oninput = function () { p.label = labelInput.value; update(); };
+
+      var heightWrap = el("div", { class: "heightInputs", style: "display:flex;align-items:center;gap:3px;flex-shrink:0;" }, row);
+      var totalIn = p.heightCm / 2.54;
+      var ft = Math.floor(totalIn / 12);
+      var inch = Math.round(totalIn - ft * 12);
+      var ftInput = el("input", { type: "number", value: ft, style: "width:42px;font-size:13px;padding:5px 4px;text-align:center;" }, heightWrap);
+      el("span", { class: "mono", style: "font-size:11px;color:#7a7870;", text: "'" }, heightWrap);
+      var inInput = el("input", { type: "number", value: inch, style: "width:42px;font-size:13px;padding:5px 4px;text-align:center;" }, heightWrap);
+      el("span", { class: "mono", style: "font-size:11px;color:#7a7870;", text: "\"" }, heightWrap);
+      function syncHeight() {
+        var fv = parseFloat(ftInput.value), iv = parseFloat(inInput.value);
+        if (isNaN(fv)) fv = 0;
+        if (isNaN(iv)) iv = 0;
+        var cm = (fv * 12 + iv) * 2.54;
+        if (cm > 0) { p.heightCm = cm; update(); }
+      }
+      ftInput.oninput = syncHeight;
+      inInput.oninput = syncHeight;
+
+      // X/Y position fields — precise fallback/fine-tune alongside dragging on the diagram
+      var posWrap = el("div", { style: "display:flex;align-items:center;gap:4px;flex-shrink:0;" }, row);
+      el("span", { class: "mono", style: "font-size:10.5px;color:#7a7870;", text: "X" }, posWrap);
+      var xInput = el("input", { type: "number", step: "0.1", style: "width:56px;font-size:13px;padding:5px 4px;text-align:center;" }, posWrap);
+      el("span", { class: "mono", style: "font-size:10.5px;color:#7a7870;", text: "Y" }, posWrap);
+      var yInput = el("input", { type: "number", step: "0.1", style: "width:56px;font-size:13px;padding:5px 4px;text-align:center;" }, posWrap);
+      xInput.value = round2(mToDisplayUnit(p.centerX));
+      yInput.value = round2(mToDisplayUnit(-p.headTopY)); // sign-flipped so + = up, matching normal intuition
+      xInput.oninput = function () { var v = parseFloat(xInput.value); if (!isNaN(v)) { p.centerX = displayUnitToM(v); update(); } };
+      yInput.oninput = function () { var v = parseFloat(yInput.value); if (!isNaN(v)) { p.headTopY = -displayUnitToM(v); update(); } };
+      refs.personXY[p.id] = { xInput: xInput, yInput: yInput };
+
+      if (state.people.length > 1) {
+        var del = el("button", { class: "iconBtn", text: "×", style: "padding:5px 8px;flex-shrink:0;" }, row);
+        del.onclick = function (e) {
+          e.stopPropagation();
+          state.people = state.people.filter(function (x) { return x.id !== p.id; });
+          relayoutPeopleCentered();
+          if (state.activePersonId === p.id) state.activePersonId = state.people[0].id;
+          renderPeopleList();
+          update();
+        };
+      }
+    });
+    if (refs.addPersonBtn) refs.addPersonBtn.style.display = state.people.length >= 6 ? "none" : "inline-block";
+  }
+
+  function rebuildDynamicPanels() {
+    var camera = getCamera();
+    refs.camNote.textContent = camera.note;
+
+    refs.zoomShortcuts.innerHTML = "";
+    if (camera.zoom) {
+      var z = camera.zoom;
+      var zoomBtns = [
+        { label: "Wide (" + z.minFocal + "mm)", focal: z.minFocal },
+        { label: "Max Optical (" + z.maxOptical + "mm, " + (z.maxOptical / z.minFocal).toFixed(1) + "x)", focal: z.maxOptical },
+        { label: "Max Digital (" + z.maxDigital + "mm, " + (z.maxDigital / z.minFocal).toFixed(0) + "x)", focal: z.maxDigital }
+      ];
+      zoomBtns.forEach(function (b) {
+        var btn = el("button", { class: "pill", text: b.label }, refs.zoomShortcuts);
+        btn.onclick = function () {
+          state.focal = b.focal;
+          refs.focalNum.value = b.focal;
+          refs.focalRange && (refs.focalRange.value = Math.min(b.focal, 300));
+          update();
+        };
+      });
+    }
+
+    refs.customSensorPanel.innerHTML = "";
+    if (state.cameraId === "custom") {
+      var fPreset = el("label", { class: "field", text: "Start from a sensor type" }, refs.customSensorPanel);
+      var selPreset = el("select", {}, fPreset);
+      el("option", { value: "-1", text: "— choose a preset —" }, selPreset);
+      SENSOR_PRESETS.forEach(function (p, i) { el("option", { value: i, text: p.name }, selPreset); });
+      selPreset.onchange = function () {
+        var i = parseInt(selPreset.value, 10);
+        if (i >= 0) {
+          state.customSensorMM = { w: SENSOR_PRESETS[i].w, h: SENSOR_PRESETS[i].h };
+          refs.customW.value = state.customSensorMM.w;
+          refs.customH.value = state.customSensorMM.h;
+          update();
+        }
+      };
+
+      var row = el("div", { style: "display:flex;gap:10px;margin-bottom:10px;" }, refs.customSensorPanel);
+      var fw = el("label", { class: "field", style: "flex:1;margin-bottom:0;", text: "Sensor W (mm)" }, row);
+      var iw = el("input", { type: "number", step: "0.01", value: state.customSensorMM.w }, fw);
+      iw.oninput = function () { var v = parseFloat(iw.value); if (!isNaN(v) && v > 0) { state.customSensorMM.w = v; update(); } };
+      refs.customW = iw;
+      var fh = el("label", { class: "field", style: "flex:1;margin-bottom:0;", text: "Sensor H (mm)" }, row);
+      var ih = el("input", { type: "number", step: "0.01", value: state.customSensorMM.h }, fh);
+      ih.oninput = function () { var v = parseFloat(ih.value); if (!isNaN(v) && v > 0) { state.customSensorMM.h = v; update(); } };
+      refs.customH = ih;
+
+      var fNative = el("label", { class: "field", text: "Native full-sensor readout (px)" }, refs.customSensorPanel);
+      var rowN = el("div", { style: "display:flex;gap:10px;" }, fNative);
+      var inw = el("input", { type: "number", step: "1", value: state.customNativePx.w }, rowN);
+      inw.oninput = function () { var v = parseInt(inw.value, 10); if (!isNaN(v) && v > 0) { state.customNativePx.w = v; update(); } };
+      var inh = el("input", { type: "number", step: "1", value: state.customNativePx.h }, rowN);
+      inh.oninput = function () { var v = parseInt(inh.value, 10); if (!isNaN(v) && v > 0) { state.customNativePx.h = v; update(); } };
+
+      var fModesEdit = el("label", { class: "field", text: "Recording modes (pixel dimensions — crop computed automatically)" }, refs.customSensorPanel);
+      refs.customModesList = el("div", {}, fModesEdit);
+      renderCustomModesList();
+      var addBtn = el("button", { class: "iconBtn", text: "+ Add mode" }, fModesEdit);
+      addBtn.onclick = function () {
+        state.customModes.push({ id: uid(), label: "New mode", pxW: state.customNativePx.w, pxH: state.customNativePx.h });
+        state.selectedModes.add(state.customModes[state.customModes.length - 1].id);
+        renderCustomModesList();
+        rebuildModesPanel();
+        update();
+      };
+      el("hr", { class: "sep" }, refs.customSensorPanel);
+    }
+
+    rebuildModesPanel();
+  }
+
+  function renderCustomModesList() {
+    var wrap = refs.customModesList;
+    wrap.innerHTML = "";
+    state.customModes.forEach(function (m) {
+      var row = el("div", { class: "customModeRow" }, wrap);
+      var lab = el("input", { type: "text", value: m.label }, row);
+      lab.oninput = function () { m.label = lab.value; rebuildModesPanel(); update(); };
+      var pw = el("input", { type: "number", value: m.pxW }, row);
+      pw.oninput = function () { var v = parseInt(pw.value, 10); if (!isNaN(v) && v > 0) { m.pxW = v; rebuildModesPanel(); update(); } };
+      var ph = el("input", { type: "number", value: m.pxH }, row);
+      ph.oninput = function () { var v = parseInt(ph.value, 10); if (!isNaN(v) && v > 0) { m.pxH = v; rebuildModesPanel(); update(); } };
+      var del = el("button", { class: "iconBtn", text: "×", style: "padding:6px 8px;" }, row);
+      del.onclick = function () {
+        if (state.customModes.length <= 1) return;
+        state.customModes = state.customModes.filter(function (x) { return x.id !== m.id; });
+        state.selectedModes.delete(m.id);
+        renderCustomModesList();
+        rebuildModesPanel();
+        update();
+      };
+    });
+  }
+
+  function rebuildModesPanel() {
+    var camera = getCamera();
+    ensureValidSelection(camera);
+    var wrap = refs.modesPanel;
+    wrap.innerHTML = "";
+    var fModes = el("label", { class: "field", text: "Resolution / recording modes to compare" }, wrap);
+    camera.modes.forEach(function (m, i) {
+      var row = el("div", { class: "modeRow mono" }, fModes);
+      var lab = el("label", {}, row);
+      var cb = el("input", { type: "checkbox" }, lab);
+      cb.checked = state.selectedModes.has(m.id);
+      cb.onchange = function () {
+        if (cb.checked) state.selectedModes.add(m.id);
+        else if (state.selectedModes.size > 1) state.selectedModes.delete(m.id);
+        else cb.checked = true;
+        update();
+      };
+      el("span", { class: "swatch", style: "background:" + MODE_COLORS[i % MODE_COLORS.length] + ";" }, lab);
+      var mm = modeMM(camera, m);
+      lab.appendChild(document.createTextNode(m.label + " "));
+      el("span", { style: "color:#6d6b64;", text: "(" + mm.w.toFixed(2) + "×" + mm.h.toFixed(2) + "mm)" }, lab);
+    });
+  }
+
+  /* ---------- SVG click → move/select person ---------- */
+  // The view is sized ONLY from the selected camera frame(s), never from where people are
+  // standing. This keeps the crop frame a constant, predictable size at all times — including
+  // while dragging — instead of the whole scene zooming in/out as people move around. The margin
+  // is generous enough that people can be dragged well outside the frame and still stay visible.
+  function computeCanvasBounds(active) {
+    if (!active.length) return { left: -1, top: -1, w: 2, h: 2 };
+    var ref = active.slice().sort(function (a, b) { return b.frameH - a.frameH; })[0];
+    var marginX = ref.frameW * 0.1, marginY = ref.frameH * 0.1;
+    var left = -ref.frameW / 2 - marginX, top = -ref.frameH / 2 - marginY;
+    return { left: left, top: top, w: ref.frameW + marginX * 2, h: ref.frameH + marginY * 2 };
+  }
+
+  function svgPointFromEvent(svg, evt) {
+    var pt = svg.createSVGPoint();
+    pt.x = evt.clientX; pt.y = evt.clientY;
+    var ctm = svg.getScreenCTM();
+    if (!ctm) return { x: 0, y: 0 };
+    return pt.matrixTransform(ctm.inverse());
+  }
+
+  function syncPersonXYFields(person) {
+    var refsXY = refs.personXY && refs.personXY[person.id];
+    if (!refsXY) return;
+    refsXY.xInput.value = round2(mToDisplayUnit(person.centerX));
+    refsXY.yInput.value = round2(mToDisplayUnit(-person.headTopY));
+  }
+
+  function hitTestPerson(pt) {
+    for (var i = 0; i < state.people.length; i++) {
+      var p = state.people[i];
+      var H = personHeightM(p);
+      var hw = 0.18 * H;
+      var feetY = p.headTopY + H;
+      if (pt.x >= p.centerX - hw * 1.6 && pt.x <= p.centerX + hw * 1.6 && pt.y >= p.headTopY - 0.06 * H && pt.y <= feetY + 0.06 * H) {
+        return p;
+      }
+    }
+    return null;
+  }
+
+  function attachSvgHandler() {
+    var svg = document.getElementById("cfs-svg");
+
+    svg.addEventListener("pointerdown", function (evt) {
+      evt.preventDefault();
+      var pt = svgPointFromEvent(svg, evt);
+      var hit = hitTestPerson(pt);
+      var person;
+      if (hit) {
+        person = hit;
+        state.activePersonId = hit.id;
+        renderPeopleList();
+      } else {
+        // empty space: jump the active person here immediately, then keep dragging from that point
+        person = activePerson();
+        person.centerX = pt.x;
+        person.headTopY = pt.y;
+      }
+      state.dragging = { personId: person.id };
+      try { svg.setPointerCapture(evt.pointerId); } catch (e) {}
+      update();
+    });
+
+    svg.addEventListener("pointermove", function (evt) {
+      if (!state.dragging) return;
+      evt.preventDefault();
+      var pt = svgPointFromEvent(svg, evt);
+      var person = state.people.filter(function (p) { return p.id === state.dragging.personId; })[0];
+      if (!person) return;
+      person.centerX = pt.x;
+      person.headTopY = pt.y;
+      renderSVG(computeAll().active);
+      renderData(computeAll().activeSorted);
+      syncPersonXYFields(person);
+    });
+
+    function endDrag(evt) {
+      if (!state.dragging) return;
+      state.dragging = null;
+      try { svg.releasePointerCapture(evt.pointerId); } catch (e) {}
+      update();
+    }
+    svg.addEventListener("pointerup", endDrag);
+    svg.addEventListener("pointercancel", endDrag);
+  }
+
+  /* ---------- UPDATE ---------- */
+  function update() {
+    var d = computeAll();
+    if (refs.focalReadout) refs.focalReadout.textContent = state.focal + "mm";
+    updateZoomBadge(d.camera);
+    renderSVG(d.active);
+    renderData(d.activeSorted);
+  }
+
+  function updateZoomBadge(camera) {
+    if (!refs.zoomBadge) return;
+    if (!camera.zoom) { refs.zoomBadge.style.display = "none"; return; }
+    var z = camera.zoom;
+    var f = state.focal;
+    refs.zoomBadge.style.display = "inline-block";
+    if (f <= z.maxOptical) {
+      var opticalX = f / z.minFocal;
+      refs.zoomBadge.textContent = opticalX.toFixed(1) + "x OPTICAL";
+      refs.zoomBadge.style.background = "#1d3a2a";
+      refs.zoomBadge.style.color = "#3ddc97";
+    } else {
+      var maxOpticalX = z.maxOptical / z.minFocal;
+      var digitalX = f / z.maxOptical;
+      var totalX = f / z.minFocal;
+      refs.zoomBadge.textContent = "PAST OPTICAL (" + maxOpticalX.toFixed(1) + "x) — " + digitalX.toFixed(1) + "x DIGITAL, " + totalX.toFixed(1) + "x TOTAL";
+      refs.zoomBadge.style.background = "#3a2418";
+      refs.zoomBadge.style.color = "#ff9d5c";
+    }
+  }
+
+  function personSilhouette(g, p, isActive) {
+    var H = personHeightM(p), cx = p.centerX, top = p.headTopY;
+    function pt(fracDown, hwFrac) { return { y: top + fracDown * H, hw: hwFrac * H }; }
+    var headR = 0.065 * H, headCY = top + headR;
+    var shoulder = pt(0.18, 0.16), waist = pt(0.46, 0.10), hip = pt(0.52, 0.115), knee = pt(0.75, 0.055), ankle = pt(0.96, 0.045);
+    var footY = top + H, armShoulder = pt(0.20, 0.16), armHand = pt(0.50, 0.19);
+    var fill = isActive ? "#6a6f7d" : "#4b4e58";
+    var stroke = isActive ? "#ff6a3d" : "none";
+    var pg = svgEl("g", { fill: fill, stroke: stroke, "stroke-width": isActive ? H * 0.012 : 0 }, g);
+    svgEl("circle", { cx: cx, cy: headCY, r: headR }, pg);
+    var torsoPts = [[cx - shoulder.hw, shoulder.y], [cx + shoulder.hw, shoulder.y], [cx + waist.hw, waist.y], [cx + hip.hw, hip.y], [cx - hip.hw, hip.y], [cx - waist.hw, waist.y]].map(function (pp) { return pp.join(","); }).join(" ");
+    svgEl("polygon", { points: torsoPts }, pg);
+    var legGap = 0.02 * H;
+    var legL = [[cx - legGap, hip.y], [cx - legGap - knee.hw, knee.y], [cx - legGap - ankle.hw, ankle.y], [cx - legGap - ankle.hw * 0.7, footY], [cx - legGap + ankle.hw * 0.4, footY], [cx - legGap + ankle.hw * 0.5, ankle.y], [cx - legGap + knee.hw * 0.4, knee.y]].map(function (pp) { return pp.join(","); }).join(" ");
+    var legR = [[cx + legGap, hip.y], [cx + legGap + knee.hw, knee.y], [cx + legGap + ankle.hw, ankle.y], [cx + legGap + ankle.hw * 0.7, footY], [cx + legGap - ankle.hw * 0.4, footY], [cx + legGap - ankle.hw * 0.5, ankle.y], [cx + legGap - knee.hw * 0.4, knee.y]].map(function (pp) { return pp.join(","); }).join(" ");
+    svgEl("polygon", { points: legL }, pg); svgEl("polygon", { points: legR }, pg);
+    var armL = [[cx - armShoulder.hw * 0.7, shoulder.y], [cx - armHand.hw, armHand.y], [cx - armHand.hw + 0.03 * H, armHand.y], [cx - armShoulder.hw * 0.7 + 0.045 * H, shoulder.y + 0.02 * H]].map(function (pp) { return pp.join(","); }).join(" ");
+    var armR = [[cx + armShoulder.hw * 0.7, shoulder.y], [cx + armHand.hw, armHand.y], [cx + armHand.hw - 0.03 * H, armHand.y], [cx + armShoulder.hw * 0.7 - 0.045 * H, shoulder.y + 0.02 * H]].map(function (pp) { return pp.join(","); }).join(" ");
+    svgEl("polygon", { points: armL }, pg); svgEl("polygon", { points: armR }, pg);
+    return { top: top, footY: footY, cx: cx, headR: headR };
+  }
+
+  function renderSVG(active) {
+    var svg = document.getElementById("cfs-svg");
+    svg.innerHTML = "";
+
+    var bounds = computeCanvasBounds(active);
+    var canvasLeft = bounds.left, canvasTop = bounds.top, vbW = bounds.w, vbH = bounds.h;
+    var stroke = Math.max(vbW, vbH) * 0.004, fontSize = Math.max(vbW, vbH) * 0.026;
+    svg.setAttribute("viewBox", canvasLeft + " " + canvasTop + " " + vbW + " " + vbH);
+    svg.setAttribute("style", "aspect-ratio:" + vbW + "/" + vbH + ";cursor:grab;touch-action:none;");
+
+    svgEl("line", { x1: canvasLeft, y1: 0, x2: canvasLeft + vbW, y2: 0, stroke: "#22242c", "stroke-width": stroke * 0.5, "stroke-dasharray": (stroke * 2) + "," + (stroke * 2) }, svg);
+
+    var peopleGroup = svgEl("g", {}, svg);
+    state.people.forEach(function (p, i) {
+      var isActive = p.id === state.activePersonId;
+      var geo = personSilhouette(peopleGroup, p, isActive);
+      var badge = svgEl("text", { x: geo.cx, y: geo.top - fontSize * 0.5, "text-anchor": "middle", class: "mono", "font-size": fontSize * 0.85, fill: isActive ? "#ff6a3d" : "#7a7870", style: "font-weight:600;" }, peopleGroup);
+      badge.textContent = String(i + 1);
+    });
+
+    var activeSorted = active.slice().sort(function (a, b) { return b.frameH - a.frameH; });
+    activeSorted.forEach(function (m) {
+      var gm = svgEl("g", {}, svg);
+      svgEl("rect", { x: -m.frameW / 2, y: -m.frameH / 2, width: m.frameW, height: m.frameH, fill: "none", stroke: m.color, "stroke-width": stroke }, gm);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (s) {
+        var sx = s[0], sy = s[1], cLen = Math.min(m.frameW, m.frameH) * 0.06;
+        var x0 = sx * m.frameW / 2, y0 = sy * m.frameH / 2;
+        var gc = svgEl("g", { stroke: m.color, "stroke-width": stroke * 1.6 }, gm);
+        svgEl("line", { x1: x0, y1: y0, x2: x0 - sx * cLen, y2: y0 }, gc);
+        svgEl("line", { x1: x0, y1: y0, x2: x0, y2: y0 - sy * cLen }, gc);
+      });
+      var t = svgEl("text", { x: -m.frameW / 2 + fontSize * 0.3, y: -m.frameH / 2 + fontSize * 1.1, class: "mono", "font-size": fontSize, fill: m.color, style: "font-weight:600;" }, gm);
+      t.textContent = m.label.split(" — ")[0];
+    });
+  }
+
+  function renderData(activeSorted) {
+    var root = document.getElementById("cfs-data");
+    root.innerHTML = "";
+    var ap = activePerson();
+    var H = personHeightM(ap);
+    var feetY = ap.headTopY + H;
+    activeSorted.forEach(function (m) {
+      var topFrac = (feetY - (-m.frameH / 2)) / H;
+      var botFrac = (feetY - (m.frameH / 2)) / H;
+      var shot = shotName(topFrac, botFrac);
+      var headroom = topFrac >= 1 ? (topFrac - 1) * H : null;
+      var footroom = botFrac <= 0 ? (-botFrac) * H : null;
+      var cropLandmark = (botFrac > 0 && botFrac < 1) ? nearestBodyPoint(botFrac).label : null;
+      var card = el("div", { class: "dataCard", style: "border-color:" + m.color + ";" }, root);
+      el("div", { class: "mono", style: "font-size:13px;font-weight:600;color:" + m.color + ";margin-bottom:6px;", text: m.label }, card);
+      var d = el("div", { class: "mono", style: "font-size:12px;color:#c9c7c2;line-height:1.9;" }, card);
+      var lenUnit = state.distUnit === "ft" ? "ft" : "m";
+      var fillPct = Math.min(999, Math.round((H / m.frameH) * 100));
+      d.innerHTML = "Sensor crop: " + m.mmW.toFixed(2) + " × " + m.mmH.toFixed(2) + "mm<br>" +
+        "HFOV / VFOV: " + degStr(m.hfov) + " / " + degStr(m.vfov) + "<br>" +
+        "Frame at distance: " + fmtLen(m.frameW, lenUnit) + " × " + fmtLen(m.frameH, lenUnit) + "<br>" +
+        "Subject fills: " + fillPct + "% of frame height<br>" +
+        '<span style="color:#e8e6e1;font-weight:600;">' + shot + " (" + ap.label + ")</span><br>" +
+        (cropLandmark ? "Frame bottom cuts at ~" + cropLandmark :
+          "Headroom " + (headroom !== null ? fmtLen(headroom, state.distUnit) : "—") + ", footroom " + (footroom !== null ? fmtLen(footroom, state.distUnit) : "—"));
+    });
+  }
+
+  function buildSummaryLines(d, ap) {
+    var lines = [];
+    lines.push({ text: "Camera: " + d.camera.name, bold: true });
+    var focalLine = "Focal length: " + state.focal + "mm";
+    if (d.camera.zoom) {
+      var z = d.camera.zoom;
+      if (state.focal > z.maxOptical) {
+        focalLine += "  —  " + (z.maxOptical / z.minFocal).toFixed(1) + "x optical + " + (state.focal / z.maxOptical).toFixed(1) + "x digital = " + (state.focal / z.minFocal).toFixed(1) + "x total";
+      } else {
+        focalLine += "  —  " + (state.focal / z.minFocal).toFixed(1) + "x optical";
+      }
+    }
+    lines.push({ text: focalLine });
+    lines.push({ text: "Distance to subject: " + fmtLen(state.distUnit === "ft" ? state.distanceFt * 0.3048 : state.distanceFt, state.distUnit) });
+    lines.push({ text: "" });
+    var H = personHeightM(ap);
+    var feetY = ap.headTopY + H;
+    d.activeSorted.forEach(function (m) {
+      var topFrac = (feetY - (-m.frameH / 2)) / H;
+      var botFrac = (feetY - (m.frameH / 2)) / H;
+      var shot = shotName(topFrac, botFrac);
+      lines.push({ text: m.label, color: m.color, bold: true });
+      lines.push({ text: "  Sensor crop: " + m.mmW.toFixed(2) + " x " + m.mmH.toFixed(2) + "mm   FOV: " + degStr(m.hfov) + " x " + degStr(m.vfov) });
+      lines.push({ text: "  Frame at distance: " + fmtLen(m.frameW, state.distUnit) + " x " + fmtLen(m.frameH, state.distUnit) + "   Framing: " + shot + " (" + ap.label + ")" });
+    });
+    lines.push({ text: "" });
+    lines.push({ text: "People in frame:", bold: true });
+    state.people.forEach(function (p, i) {
+      var totalIn = p.heightCm / 2.54, ft = Math.floor(totalIn / 12), inch = Math.round(totalIn - ft * 12);
+      lines.push({ text: "  " + (i + 1) + ". " + p.label + " — " + ft + "' " + inch + '"' });
+    });
+    lines.push({ text: "" });
+    lines.push({ text: new Date().toLocaleString(), color: "#6d6b64" });
+    return lines;
+  }
+
+  function exportImage() {
+    var btn = document.getElementById("cfs-download-btn");
+    var originalLabel = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Generating…";
+
+    function fail(msg) {
+      btn.disabled = false;
+      btn.textContent = originalLabel;
+      alert(msg);
+    }
+
+    try {
+      var svg = document.getElementById("cfs-svg");
+      var vb = svg.viewBox.baseVal;
+      var d = computeAll();
+      var ap = activePerson();
+      var svgClone = svg.cloneNode(true);
+      var RENDER_W = 1100;
+      var RENDER_H = Math.round(RENDER_W * (vb.height / vb.width));
+      svgClone.setAttribute("width", RENDER_W);
+      svgClone.setAttribute("height", RENDER_H);
+      // inline a plain monospace fallback so exported text doesn't depend on the page's external font loading
+      var styleEl = document.createElementNS(SVGNS, "style");
+      styleEl.textContent = "text{font-family:monospace;}";
+      svgClone.insertBefore(styleEl, svgClone.firstChild);
+      var svgStr = new XMLSerializer().serializeToString(svgClone);
+      // data: URI instead of blob: URI — one fewer moving part, and more consistently supported
+      // for programmatic <a download> across mobile browsers (notably iOS Safari).
+      var svgDataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgStr);
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var lines = buildSummaryLines(d, ap);
+          var lineHeight = 22, padding = 26;
+          var summaryH = padding * 2 + (lines.length + 1) * lineHeight;
+          var canvas = document.createElement("canvas");
+          canvas.width = RENDER_W;
+          canvas.height = RENDER_H + summaryH;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#0d0e11";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, RENDER_W, RENDER_H);
+          ctx.fillStyle = "#14151a";
+          ctx.fillRect(0, RENDER_H, canvas.width, summaryH);
+          ctx.strokeStyle = "#2a2c34";
+          ctx.beginPath(); ctx.moveTo(0, RENDER_H + 0.5); ctx.lineTo(canvas.width, RENDER_H + 0.5); ctx.stroke();
+          var y = RENDER_H + padding + 6;
+          ctx.fillStyle = "#ff6a3d";
+          ctx.font = "700 17px monospace";
+          ctx.fillText("FRAME SIMULATOR — SHOT SPECS", padding, y);
+          y += lineHeight + 8;
+          lines.forEach(function (line) {
+            ctx.fillStyle = line.color || "#c9c7c2";
+            ctx.font = (line.bold ? "700 " : "") + "13px monospace";
+            ctx.fillText(line.text, padding, y);
+            y += lineHeight;
+          });
+
+          var pngDataUrl = canvas.toDataURL("image/png"); // synchronous — no extra async hop
+          var ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+          var filename = "frame-simulator-" + ts + ".png";
+
+          // Attempt a direct download (works on desktop browsers and most of Android).
+          var a = document.createElement("a");
+          a.href = pngDataUrl;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+
+          // Always ALSO show the image inline, since iOS Safari and some in-app/embedded
+          // browsers (e.g. inside an iframe embed) silently ignore the download attribute —
+          // this guarantees the user always sees a result and has a manual way to save it.
+          var preview = document.getElementById("cfs-export-preview");
+          preview.innerHTML = "";
+          preview.style.display = "block";
+          preview.style.marginTop = "-8px";
+          var note = document.createElement("div");
+          note.className = "mono";
+          note.style.cssText = "font-size:11.5px;color:#9a978f;margin-bottom:8px;line-height:1.5;";
+          note.textContent = "If a download didn't start automatically: press and hold (mobile) or right-click (desktop) the image below, then choose Save/Download.";
+          preview.appendChild(note);
+          var previewImg = document.createElement("img");
+          previewImg.src = pngDataUrl;
+          previewImg.style.cssText = "width:100%;border-radius:8px;border:1px solid #2a2c34;display:block;";
+          preview.appendChild(previewImg);
+          var link = document.createElement("a");
+          link.href = pngDataUrl;
+          link.download = filename;
+          link.className = "pill";
+          link.style.cssText = "display:inline-block;margin-top:10px;text-decoration:none;";
+          link.textContent = "Tap here to open / save the image";
+          preview.appendChild(link);
+          preview.scrollIntoView({ behavior: "smooth", block: "nearest" });
+
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        } catch (innerErr) {
+          fail("Something went wrong drawing the export image: " + innerErr.message);
+        }
+      };
+      img.onerror = function () {
+        fail("Couldn't render the diagram for export — try again.");
+      };
+      img.src = svgDataUrl;
+    } catch (err) {
+      fail("Couldn't start the export: " + err.message);
+    }
+  }
+
+  var downloadBtn = document.getElementById("cfs-download-btn");
+  if (downloadBtn) downloadBtn.onclick = exportImage;
+
+  buildUI();
+  attachSvgHandler();
+  update();
+})();
+</script>
+</body>
+</html>
